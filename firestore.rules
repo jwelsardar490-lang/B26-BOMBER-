@@ -1,0 +1,841 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global Safety Net: Default Deny
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Primitive Helpers ---
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isAdmin() {
+      return isVerifiedUser() && (
+        request.auth.token.email in [
+          'steleshop688@gmail.com',
+          'sawda3156@gmail.com',
+          'jwelsardar490@gmail.com'
+        ] ||
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    // Asia/Dhaka (UTC+6, no DST) authoritative calendar day index from server request.time
+    function serverDhakaDay() {
+      return math.floor((request.time.toMillis() + 21600000) / 86400000);
+    }
+
+    function hasAnyPremiumAchievement(ids) {
+      return ids.hasAny([
+        'prem_lifetime_sovereign',
+        'prem_multi_market',
+        'prem_future_architect',
+        'prem_precision_streak',
+        'prem_elite_strategist',
+        'prem_apex_legend'
+      ]);
+    }
+
+    function isUserLifetimePremium(userId) {
+      return get(/databases/$(database)/documents/users/$(userId)).data.lifetime_premium == true ||
+             exists(/databases/$(database)/documents/subscriptions/$(userId));
+    }
+
+    // --- Validation Blueprints ---
+    function isValidUserProfile(data, userId) {
+      return data.keys().hasAll(['id', 'name', 'email', 'membership_type', 'lifetime_premium', 'created_at']) &&
+             data.keys().hasOnly(['id', 'name', 'email', 'avatar_url', 'membership_type', 'lifetime_premium', 'theme_preference', 'created_at']) &&
+             data.id is string && data.id == userId &&
+             data.name is string && data.name.size() >= 1 && data.name.size() <= 120 &&
+             data.email is string && data.email.size() >= 3 && data.email.size() <= 200 &&
+             (!('avatar_url' in data) || (data.avatar_url is string && data.avatar_url.size() <= 50000)) &&
+             data.membership_type in ['FREE', 'PREMIUM'] &&
+             data.lifetime_premium is bool &&
+             (!('theme_preference' in data) || data.theme_preference in ['default', 'light', 'dark']) &&
+             data.created_at is timestamp;
+    }
+
+    function isValidDailyUsage(data, userId, usageDate) {
+      return data.keys().hasAll(['id', 'user_id', 'usage_date', 'signal_count']) &&
+             data.keys().hasOnly(['id', 'user_id', 'usage_date', 'signal_count']) &&
+             data.id is string && data.id.size() >= 1 && data.id.size() <= 128 &&
+             data.user_id is string && data.user_id == userId &&
+             data.usage_date is string && data.usage_date == usageDate &&
+             data.usage_date.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$') &&
+             data.signal_count is int && data.signal_count >= 0 && data.signal_count <= 4;
+    }
+
+    function isValidSignalHistory(data, userId, recordId) {
+      return data.keys().hasAll([
+               'id', 'user_id', 'pair', 'pair_display', 'market', 'direction',
+               'timeframe', 'source', 'result', 'entry_time', 'entry_display',
+               'usage_date', 'created_at'
+             ]) &&
+             data.keys().hasOnly([
+               'id', 'user_id', 'pair', 'pair_display', 'market', 'direction',
+               'timeframe', 'source', 'result', 'confidence', 'payout',
+               'entry_time', 'entry_display', 'expiry_time', 'usage_date',
+               'external_signal_id', 'created_at', 'resolved_at'
+             ]) &&
+             isValidId(data.id) && data.id == recordId &&
+             isValidId(data.user_id) && data.user_id == userId &&
+             data.pair is string && data.pair.size() >= 1 && data.pair.size() <= 64 &&
+             data.pair_display is string && data.pair_display.size() >= 1 && data.pair_display.size() <= 64 &&
+             data.market in ['OTC', 'REAL', 'LIVE'] &&
+             data.direction in ['CALL', 'PUT'] &&
+             data.timeframe is string && data.timeframe.size() >= 1 && data.timeframe.size() <= 16 &&
+             data.source in ['LIVE', 'FUTURE'] &&
+             data.result in ['WIN', 'LOSS', 'MTG', 'PENDING'] &&
+             (!('confidence' in data) || (data.confidence is number && data.confidence >= 0 && data.confidence <= 100)) &&
+             (!('payout' in data) || (data.payout is number && data.payout >= 0 && data.payout <= 100)) &&
+             data.entry_time is string && data.entry_time.size() >= 1 && data.entry_time.size() <= 64 &&
+             data.entry_display is string && data.entry_display.size() >= 1 && data.entry_display.size() <= 16 &&
+             (!('expiry_time' in data) || (data.expiry_time is string && data.expiry_time.size() <= 64)) &&
+             data.usage_date is string && data.usage_date.size() == 10 && data.usage_date.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$') &&
+             (!('external_signal_id' in data) || (data.external_signal_id is string && data.external_signal_id.size() <= 128)) &&
+             data.created_at is timestamp &&
+             (!('resolved_at' in data) || data.resolved_at is timestamp);
+    }
+
+    function isValidCollectionState(data, userId) {
+      return data.keys().hasAll([
+               'user_id', 'collection_enabled', 'current_streak', 'longest_streak',
+               'total_login_days', 'streak_points', 'last_login_date', 'last_login_day',
+               'last_login_at', 'unlocked_achievement_ids', 'achievement_unlock_dates',
+               'updated_at'
+             ]) &&
+             data.keys().hasOnly([
+               'user_id', 'collection_enabled', 'current_streak', 'longest_streak',
+               'total_login_days', 'streak_points', 'last_login_date', 'last_login_day',
+               'last_login_at', 'unlocked_achievement_ids', 'achievement_unlock_dates',
+               'updated_at'
+             ]) &&
+             isValidId(data.user_id) && data.user_id == userId &&
+             data.collection_enabled is bool &&
+             data.current_streak is int && data.current_streak >= 1 && data.current_streak <= 10000 &&
+             data.longest_streak is int && data.longest_streak >= data.current_streak && data.longest_streak <= 10000 &&
+             data.total_login_days is int && data.total_login_days >= data.current_streak && data.total_login_days <= 10000 &&
+             data.streak_points is int && data.streak_points >= 0 && data.streak_points <= 100000 &&
+             data.last_login_date is string && data.last_login_date.size() == 10 && data.last_login_date.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$') &&
+             data.last_login_day is int && data.last_login_day >= 19000 && data.last_login_day <= 100000 &&
+             data.last_login_at is timestamp &&
+             data.unlocked_achievement_ids is list &&
+             data.unlocked_achievement_ids.size() <= 12 &&
+             (data.unlocked_achievement_ids.size() == 0 || data.unlocked_achievement_ids[0] is string) &&
+             data.unlocked_achievement_ids.hasOnly([
+               'free_first_signal',
+               'free_signal_explorer',
+               'free_otc_specialist',
+               'free_accuracy_hunter',
+               'free_market_analyst',
+               'free_dedicated_trader',
+               'prem_lifetime_sovereign',
+               'prem_multi_market',
+               'prem_future_architect',
+               'prem_precision_streak',
+               'prem_elite_strategist',
+               'prem_apex_legend'
+             ]) &&
+             data.achievement_unlock_dates is map &&
+             data.achievement_unlock_dates.size() <= 12 &&
+             data.achievement_unlock_dates.keys().hasOnly([
+               'free_first_signal',
+               'free_signal_explorer',
+               'free_otc_specialist',
+               'free_accuracy_hunter',
+               'free_market_analyst',
+               'free_dedicated_trader',
+               'prem_lifetime_sovereign',
+               'prem_multi_market',
+               'prem_future_architect',
+               'prem_precision_streak',
+               'prem_elite_strategist',
+               'prem_apex_legend'
+             ]) &&
+             data.updated_at is timestamp;
+    }
+
+    function isValidExclusiveBadgeList(ids) {
+      return ids is list &&
+             ids.size() <= 16 &&
+             ids.hasOnly([
+               'streak_3_ember',
+               'streak_7_flame',
+               'streak_14_nova',
+               'streak_30_titan',
+               'streak_60_immortal',
+               'streak_100_eternal',
+               'mbox_lucky_clover',
+               'mbox_astral_vault',
+               'mbox_prism_core',
+               'mbox_celestial_key',
+               'mbox_void_emblem',
+               'lb_daily_champion'
+             ]);
+    }
+
+    function isValidEngagementProfile(data, userId) {
+      return data.keys().hasAll([
+               'user_id', 'total_xp', 'spendable_points', 'level',
+               'bonus_signals_available', 'bonus_signals_earned_total', 'bonus_signals_used_total',
+               'last_mystery_date', 'last_mystery_day', 'mystery_claims_count',
+               'claimed_streak_milestones', 'unlocked_exclusive_badges', 'exclusive_badge_dates',
+               'privacy_hide_activity', 'daily_wins_count', 'updated_at'
+             ]) &&
+             data.keys().hasOnly([
+               'user_id', 'total_xp', 'spendable_points', 'level',
+               'bonus_signals_available', 'bonus_signals_earned_total', 'bonus_signals_used_total',
+               'last_mystery_date', 'last_mystery_day', 'mystery_claims_count',
+               'claimed_streak_milestones', 'unlocked_exclusive_badges', 'exclusive_badge_dates',
+               'privacy_hide_activity', 'daily_wins_count', 'updated_at'
+             ]) &&
+             isValidId(data.user_id) && data.user_id == userId &&
+             data.total_xp is int && data.total_xp >= 0 && data.total_xp <= 5000000 &&
+             data.spendable_points is int && data.spendable_points >= 0 && data.spendable_points <= 5000000 &&
+             data.level is int && data.level >= 1 && data.level <= 500 &&
+             data.bonus_signals_available is int && data.bonus_signals_available >= 0 && data.bonus_signals_available <= 50 &&
+             data.bonus_signals_earned_total is int && data.bonus_signals_earned_total >= 0 && data.bonus_signals_earned_total <= 5000 &&
+             data.bonus_signals_used_total is int && data.bonus_signals_used_total >= 0 && data.bonus_signals_used_total <= 5000 &&
+             data.last_mystery_date is string && data.last_mystery_date.size() <= 10 &&
+             data.last_mystery_day is int && data.last_mystery_day >= 0 && data.last_mystery_day <= 100000 &&
+             data.mystery_claims_count is int && data.mystery_claims_count >= 0 && data.mystery_claims_count <= 10000 &&
+             data.claimed_streak_milestones is list && data.claimed_streak_milestones.size() <= 12 &&
+             isValidExclusiveBadgeList(data.unlocked_exclusive_badges) &&
+             data.exclusive_badge_dates is map && data.exclusive_badge_dates.size() <= 16 &&
+             data.privacy_hide_activity is bool &&
+             data.daily_wins_count is int && data.daily_wins_count >= 0 && data.daily_wins_count <= 5000 &&
+             data.updated_at is timestamp;
+    }
+
+    function isValidMysteryClaim(data, userId, claimDate) {
+      return data.keys().hasAll([
+               'id', 'user_id', 'claim_date', 'claim_day', 'reward_type',
+               'reward_label', 'rarity', 'xp_awarded', 'points_awarded',
+               'claim_token', 'claimed_at'
+             ]) &&
+             data.keys().hasOnly([
+               'id', 'user_id', 'claim_date', 'claim_day', 'reward_type',
+               'reward_label', 'rarity', 'xp_awarded', 'points_awarded',
+               'badge_id', 'claim_token', 'claimed_at'
+             ]) &&
+             data.id is string && data.id == claimDate &&
+             data.claim_date is string && data.claim_date == claimDate &&
+             data.claim_date.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$') &&
+             isValidId(data.user_id) && data.user_id == userId &&
+             data.claim_day is int && data.claim_day == serverDhakaDay() &&
+             data.reward_type in ['XP', 'POINTS', 'BADGE', 'JACKPOT'] &&
+             data.reward_label is string && data.reward_label.size() >= 1 && data.reward_label.size() <= 120 &&
+             data.rarity in ['silver', 'gold', 'platinum', 'diamond', 'epic', 'legendary'] &&
+             data.xp_awarded is int && data.xp_awarded >= 0 && data.xp_awarded <= 500 &&
+             data.points_awarded is int && data.points_awarded >= 0 && data.points_awarded <= 250 &&
+             (!('badge_id' in data) || (data.badge_id is string && data.badge_id.size() <= 64)) &&
+             data.claim_token is string && data.claim_token.size() >= 8 && data.claim_token.size() <= 256 &&
+             data.claimed_at is timestamp;
+    }
+
+    function isValidLeaderboardProfile(data, userId) {
+      return data.keys().hasAll([
+               'user_id', 'display_name', 'is_premium', 'total_xp', 'spendable_points',
+               'level', 'current_streak', 'longest_streak', 'badge_count',
+               'unlocked_badge_ids', 'daily_xp', 'daily_date', 'daily_day',
+               'daily_reached_at_ms', 'weekly_xp', 'weekly_key', 'monthly_xp',
+               'monthly_key', 'daily_wins_count', 'privacy_hide_activity', 'updated_at'
+             ]) &&
+             data.keys().hasOnly([
+               'user_id', 'display_name', 'avatar_url', 'is_premium', 'total_xp',
+               'spendable_points', 'level', 'current_streak', 'longest_streak',
+               'badge_count', 'unlocked_badge_ids', 'daily_xp', 'daily_date',
+               'daily_day', 'daily_reached_at_ms', 'weekly_xp', 'weekly_key',
+               'monthly_xp', 'monthly_key', 'daily_wins_count',
+               'privacy_hide_activity', 'updated_at'
+             ]) &&
+             isValidId(data.user_id) && data.user_id == userId &&
+             data.display_name is string && data.display_name.size() >= 1 && data.display_name.size() <= 120 &&
+             (!('avatar_url' in data) || (data.avatar_url is string && data.avatar_url.size() <= 50000)) &&
+             data.is_premium is bool &&
+             data.total_xp is int && data.total_xp >= 0 && data.total_xp <= 5000000 &&
+             data.spendable_points is int && data.spendable_points >= 0 && data.spendable_points <= 5000000 &&
+             data.level is int && data.level >= 1 && data.level <= 500 &&
+             data.current_streak is int && data.current_streak >= 0 && data.current_streak <= 10000 &&
+             data.longest_streak is int && data.longest_streak >= 0 && data.longest_streak <= 10000 &&
+             data.badge_count is int && data.badge_count >= 0 && data.badge_count <= 28 &&
+             data.unlocked_badge_ids is list && data.unlocked_badge_ids.size() <= 28 &&
+             data.daily_xp is int && data.daily_xp >= 0 && data.daily_xp <= 5000 &&
+             data.daily_date is string && data.daily_date.size() == 10 && data.daily_date.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$') &&
+             data.daily_day is int && data.daily_day >= 19000 && data.daily_day <= 100000 &&
+             data.daily_reached_at_ms is int && data.daily_reached_at_ms >= 0 &&
+             data.weekly_xp is int && data.weekly_xp >= 0 && data.weekly_xp <= 50000 &&
+             data.weekly_key is string && data.weekly_key.size() >= 6 && data.weekly_key.size() <= 16 &&
+             data.monthly_xp is int && data.monthly_xp >= 0 && data.monthly_xp <= 200000 &&
+             data.monthly_key is string && data.monthly_key.size() == 7 &&
+             data.daily_wins_count is int && data.daily_wins_count >= 0 && data.daily_wins_count <= 5000 &&
+             data.privacy_hide_activity is bool &&
+             data.updated_at is timestamp;
+    }
+
+    function isValidDailyWinner(data, cycleDate) {
+      return data.keys().hasAll([
+               'cycle_date', 'cycle_day', 'winner_user_id', 'winner_name',
+               'winning_xp', 'reward_mode', 'reward_signals', 'reward_xp',
+               'reward_label', 'tie_breaker_note', 'reward_claimed', 'finalized_at'
+             ]) &&
+             data.keys().hasOnly([
+               'cycle_date', 'cycle_day', 'winner_user_id', 'winner_name',
+               'winner_avatar', 'winning_xp', 'reward_mode', 'reward_signals',
+               'reward_xp', 'reward_label', 'tie_breaker_note',
+               'reward_claimed', 'finalized_at'
+             ]) &&
+             data.cycle_date is string && data.cycle_date == cycleDate &&
+             data.cycle_date.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$') &&
+             data.cycle_day is int && data.cycle_day >= 19000 && data.cycle_day < serverDhakaDay() &&
+             isValidId(data.winner_user_id) &&
+             data.winner_name is string && data.winner_name.size() >= 1 && data.winner_name.size() <= 120 &&
+             (!('winner_avatar' in data) || (data.winner_avatar is string && data.winner_avatar.size() <= 50000)) &&
+             data.winning_xp is int && data.winning_xp >= 1 && data.winning_xp <= 5000 &&
+             data.reward_mode in ['BONUS_SIGNALS', 'SPECIAL_REWARD'] &&
+             data.reward_signals is int && data.reward_signals >= 0 && data.reward_signals <= 20 &&
+             data.reward_xp is int && data.reward_xp >= 0 && data.reward_xp <= 500 &&
+             data.reward_label is string && data.reward_label.size() >= 1 && data.reward_label.size() <= 120 &&
+             data.tie_breaker_note is string && data.tie_breaker_note.size() >= 1 && data.tie_breaker_note.size() <= 180 &&
+             data.reward_claimed is bool &&
+             data.finalized_at is timestamp;
+    }
+
+    function isValidCommunityEvent(data, eventId) {
+      return data.keys().hasAll([
+               'id', 'user_id', 'display_name', 'event_type', 'title',
+               'xp_delta', 'is_hidden', 'created_at'
+             ]) &&
+             data.keys().hasOnly([
+               'id', 'user_id', 'display_name', 'avatar_url', 'event_type',
+               'title', 'badge_id', 'rarity', 'xp_delta', 'is_hidden', 'created_at'
+             ]) &&
+             isValidId(data.id) && data.id == eventId &&
+             isValidId(data.user_id) &&
+             data.display_name is string && data.display_name.size() >= 1 && data.display_name.size() <= 120 &&
+             (!('avatar_url' in data) || (data.avatar_url is string && data.avatar_url.size() <= 50000)) &&
+             data.event_type in ['BADGE_UNLOCK', 'LEVEL_UP', 'STREAK_MILESTONE', 'LEADERBOARD_WIN', 'MYSTERY_REWARD'] &&
+             data.title is string && data.title.size() >= 2 && data.title.size() <= 140 &&
+             (!('badge_id' in data) || (data.badge_id is string && data.badge_id.size() <= 64)) &&
+             (!('rarity' in data) || data.rarity in ['silver', 'gold', 'platinum', 'diamond', 'epic', 'legendary']) &&
+             data.xp_delta is int && data.xp_delta >= 0 && data.xp_delta <= 500 &&
+             data.is_hidden is bool &&
+             data.created_at is timestamp;
+    }
+
+    function isValidEngagementSettings(data) {
+      return data.keys().hasAll([
+               'winner_bonus_signals', 'winner_reward_mode',
+               'winner_xp_bonus', 'mystery_box_enabled', 'updated_at'
+             ]) &&
+             data.keys().hasOnly([
+               'winner_bonus_signals', 'winner_reward_mode', 'winner_special_reward',
+               'winner_xp_bonus', 'mystery_box_enabled', 'updated_at', 'updated_by'
+             ]) &&
+             data.winner_bonus_signals is int && data.winner_bonus_signals >= 1 && data.winner_bonus_signals <= 20 &&
+             data.winner_reward_mode in ['BONUS_SIGNALS', 'SPECIAL_REWARD'] &&
+             (!('winner_special_reward' in data) || (data.winner_special_reward is string && data.winner_special_reward.size() <= 120)) &&
+             data.winner_xp_bonus is int && data.winner_xp_bonus >= 0 && data.winner_xp_bonus <= 500 &&
+             data.mystery_box_enabled is bool &&
+             data.updated_at is timestamp &&
+             (!('updated_by' in data) || (data.updated_by is string && data.updated_by.size() >= 3 && data.updated_by.size() <= 200));
+    }
+
+    function isValidPaymentRequest(data) {
+      return data.keys().hasAll(['id', 'user_id', 'user_name', 'user_email', 'payment_method', 'amount', 'transaction_id', 'screenshot_url', 'status', 'created_at']) &&
+             data.keys().hasOnly(['id', 'user_id', 'user_name', 'user_email', 'payment_method', 'amount', 'transaction_id', 'screenshot_url', 'status', 'created_at', 'reviewed_at', 'reviewed_by']) &&
+             isValidId(data.id) &&
+             isValidId(data.user_id) &&
+             data.user_name is string && data.user_name.size() >= 1 && data.user_name.size() <= 120 &&
+             data.user_email is string && data.user_email.size() >= 3 && data.user_email.size() <= 200 &&
+             data.payment_method in ['NAGAD', 'BINANCE'] &&
+             data.amount is string && data.amount.size() >= 1 && data.amount.size() <= 40 &&
+             data.transaction_id is string && data.transaction_id.size() >= 3 && data.transaction_id.size() <= 100 &&
+             data.screenshot_url is string && data.screenshot_url.size() >= 10 && data.screenshot_url.size() <= 200000 &&
+             data.status in ['PENDING', 'APPROVED', 'REJECTED'] &&
+             data.created_at is timestamp &&
+             (!('reviewed_at' in data) || data.reviewed_at is timestamp) &&
+             (!('reviewed_by' in data) || (data.reviewed_by is string && data.reviewed_by.size() >= 3 && data.reviewed_by.size() <= 200));
+    }
+
+    function isValidSubscription(data, userId) {
+      return data.keys().hasAll(['id', 'user_id', 'plan_type', 'status', 'is_lifetime', 'payment_request_id', 'approved_at', 'approved_by']) &&
+             data.keys().hasOnly(['id', 'user_id', 'plan_type', 'status', 'is_lifetime', 'payment_request_id', 'approved_at', 'approved_by']) &&
+             data.id is string && data.id == userId &&
+             data.user_id is string && data.user_id == userId &&
+             data.plan_type == 'LIFETIME_PREMIUM' &&
+             data.status == 'ACTIVE' &&
+             data.is_lifetime == true &&
+             isValidId(data.payment_request_id) &&
+             data.approved_at is timestamp &&
+             data.approved_by is string && data.approved_by.size() >= 3 && data.approved_by.size() <= 200;
+    }
+
+    function isValidAdminConfig(data) {
+      return data.keys().hasAll(['nagad_number', 'nagad_price_bdt', 'binance_uid', 'binance_price_usd', 'updated_at']) &&
+             data.keys().hasOnly(['nagad_number', 'nagad_price_bdt', 'binance_uid', 'binance_price_usd', 'updated_at']) &&
+             data.nagad_number is string && data.nagad_number.size() >= 5 && data.nagad_number.size() <= 30 &&
+             data.nagad_price_bdt is string && data.nagad_price_bdt.size() >= 1 && data.nagad_price_bdt.size() <= 20 &&
+             data.binance_uid is string && data.binance_uid.size() >= 5 && data.binance_uid.size() <= 40 &&
+             data.binance_price_usd is string && data.binance_price_usd.size() >= 1 && data.binance_price_usd.size() <= 20 &&
+             data.updated_at is timestamp;
+    }
+
+    function isValidAuditLog(data, logId) {
+      return data.keys().hasAll(['id', 'action', 'target_id', 'admin_email', 'created_at']) &&
+             data.keys().hasOnly(['id', 'action', 'target_id', 'admin_email', 'created_at']) &&
+             data.id is string && data.id == logId &&
+             data.action is string && data.action.size() >= 1 && data.action.size() <= 80 &&
+             data.target_id is string && data.target_id.size() >= 1 && data.target_id.size() <= 128 &&
+             data.admin_email is string && data.admin_email.size() >= 3 && data.admin_email.size() <= 200 &&
+             data.created_at is timestamp;
+    }
+
+    function isValidSupportTicket(data, userId, ticketId) {
+      return data.keys().hasAll(['id', 'user_id', 'category', 'description', 'status', 'created_at']) &&
+             data.keys().hasOnly(['id', 'user_id', 'category', 'description', 'screenshot_url', 'status', 'created_at']) &&
+             isValidId(data.id) && data.id == ticketId &&
+             isValidId(data.user_id) && data.user_id == userId &&
+             data.category in ['Technical Issue', 'Signal Discrepancy', 'Account & Billing', 'Other'] &&
+             data.description is string && data.description.size() >= 10 && data.description.size() <= 2000 &&
+             (!('screenshot_url' in data) || (data.screenshot_url is string && data.screenshot_url.size() >= 10 && data.screenshot_url.size() <= 200000)) &&
+             data.status in ['OPEN', 'RESOLVED'] &&
+             data.created_at is timestamp;
+    }
+
+    function isValidSecurityEvent(data, userId, eventId) {
+      return data.keys().hasAll(['id', 'user_id', 'event_type', 'device_label', 'platform', 'auth_provider', 'created_at']) &&
+             data.keys().hasOnly(['id', 'user_id', 'event_type', 'device_label', 'platform', 'auth_provider', 'created_at']) &&
+             isValidId(data.id) && data.id == eventId &&
+             isValidId(data.user_id) && data.user_id == userId &&
+             data.event_type == 'LOGIN' &&
+             data.device_label is string && data.device_label.size() >= 2 && data.device_label.size() <= 120 &&
+             data.platform is string && data.platform.size() >= 2 && data.platform.size() <= 60 &&
+             data.auth_provider is string && data.auth_provider.size() >= 2 && data.auth_provider.size() <= 60 &&
+             data.created_at is timestamp;
+    }
+
+    // --- Collection Rules ---
+
+    // 1. Users Collection
+    match /users/{userId} {
+      allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if isAdmin();
+      allow create: if isSignedIn() &&
+                       isValidId(userId) &&
+                       isOwner(userId) &&
+                       isValidUserProfile(incoming(), userId) &&
+                       (request.auth.token.email == null || incoming().email == request.auth.token.email) &&
+                       incoming().membership_type == 'FREE' &&
+                       incoming().lifetime_premium == false &&
+                       incoming().created_at == request.time;
+      allow update: if isSignedIn() &&
+                       isValidId(userId) &&
+                       isValidUserProfile(incoming(), userId) &&
+                       incoming().id == existing().id &&
+                       incoming().email == existing().email &&
+                       incoming().created_at == existing().created_at &&
+                       (
+                         (isOwner(userId) && incoming().diff(existing()).affectedKeys().hasOnly(['name', 'avatar_url', 'theme_preference'])) ||
+                         (isAdmin() &&
+                          incoming().diff(existing()).affectedKeys().hasOnly(['membership_type', 'lifetime_premium']) &&
+                          (!existing().lifetime_premium || (incoming().lifetime_premium == true && incoming().membership_type == 'PREMIUM')))
+                       );
+      allow delete: if false;
+
+      // 2. Daily Usage Subcollection (Master Gate bound to userId)
+      match /daily_usage/{usageDate} {
+        allow get: if isValidId(userId) && isValidId(usageDate) && (isOwner(userId) || isAdmin());
+        allow list: if isValidId(userId) && (isOwner(userId) || isAdmin());
+        allow create: if isSignedIn() &&
+                         isValidId(userId) &&
+                         isValidId(usageDate) &&
+                         isOwner(userId) &&
+                         exists(/databases/$(database)/documents/users/$(userId)) &&
+                         isValidDailyUsage(incoming(), userId, usageDate) &&
+                         incoming().signal_count >= 0 && incoming().signal_count <= 1;
+        allow update: if isSignedIn() &&
+                         isValidId(userId) &&
+                         isValidId(usageDate) &&
+                         isOwner(userId) &&
+                         isValidDailyUsage(incoming(), userId, usageDate) &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['signal_count']) &&
+                         incoming().signal_count == existing().signal_count + 1 &&
+                         incoming().signal_count <= 4;
+        allow delete: if false;
+      }
+
+      // 3. Per-User Signal History Subcollection
+      match /signal_history/{recordId} {
+        allow get: if isValidId(userId) && isValidId(recordId) && (isOwner(userId) || isAdmin());
+        allow list: if isValidId(userId) && (isOwner(userId) || isAdmin());
+        allow create: if isSignedIn() &&
+                         isValidId(userId) &&
+                         isValidId(recordId) &&
+                         isOwner(userId) &&
+                         exists(/databases/$(database)/documents/users/$(userId)) &&
+                         isValidSignalHistory(incoming(), userId, recordId) &&
+                         incoming().created_at == request.time &&
+                         (!('resolved_at' in incoming()) || incoming().resolved_at == request.time);
+        allow update: if isSignedIn() &&
+                         isValidId(userId) &&
+                         isValidId(recordId) &&
+                         isOwner(userId) &&
+                         isValidSignalHistory(incoming(), userId, recordId) &&
+                         incoming().id == existing().id &&
+                         incoming().user_id == existing().user_id &&
+                         incoming().created_at == existing().created_at &&
+                         existing().result == 'PENDING' &&
+                         incoming().result in ['WIN', 'LOSS', 'MTG'] &&
+                         (!('resolved_at' in incoming()) || incoming().resolved_at == request.time) &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['result', 'resolved_at']);
+        allow delete: if isSignedIn() &&
+                         isValidId(userId) &&
+                         isValidId(recordId) &&
+                         (isOwner(userId) || isAdmin());
+      }
+
+      // 4. Per-User Digital Collection & Server-Validated Login Streak
+      match /collection_state/{docId} {
+        allow get: if isValidId(userId) && isValidId(docId) && docId == 'profile' && (isOwner(userId) || isAdmin());
+        allow list: if isValidId(userId) && isSignedIn() && (existing().user_id == request.auth.uid || isAdmin());
+        allow create: if isSignedIn() &&
+                         isValidId(userId) &&
+                         isValidId(docId) &&
+                         docId == 'profile' &&
+                         isOwner(userId) &&
+                         isValidCollectionState(incoming(), userId) &&
+                         exists(/databases/$(database)/documents/users/$(userId)) &&
+                         incoming().last_login_at == request.time &&
+                         incoming().updated_at == request.time &&
+                         incoming().last_login_day == serverDhakaDay() &&
+                         incoming().current_streak == 1 &&
+                         incoming().longest_streak == 1 &&
+                         incoming().total_login_days == 1 &&
+                         incoming().streak_points == 1 &&
+                         (!hasAnyPremiumAchievement(incoming().unlocked_achievement_ids) || isUserLifetimePremium(userId));
+        allow update: if isSignedIn() &&
+                         isValidId(userId) &&
+                         isValidId(docId) &&
+                         docId == 'profile' &&
+                         isOwner(userId) &&
+                         isValidCollectionState(incoming(), userId) &&
+                         incoming().user_id == existing().user_id &&
+                         incoming().updated_at == request.time &&
+                         (
+                           incoming().diff(existing()).affectedKeys().hasOnly(['collection_enabled', 'updated_at']) ||
+                           (
+                             incoming().diff(existing()).affectedKeys().hasOnly([
+                               'current_streak', 'longest_streak', 'total_login_days',
+                               'streak_points', 'last_login_date', 'last_login_day',
+                               'last_login_at', 'updated_at'
+                             ]) &&
+                             incoming().last_login_at == request.time &&
+                             incoming().last_login_day == serverDhakaDay() &&
+                             incoming().last_login_day > existing().last_login_day &&
+                             incoming().total_login_days == existing().total_login_days + 1 &&
+                             incoming().streak_points == existing().streak_points + 1 &&
+                             (
+                               (incoming().last_login_day == existing().last_login_day + 1 &&
+                                incoming().current_streak == existing().current_streak + 1) ||
+                               (incoming().last_login_day > existing().last_login_day + 1 &&
+                                incoming().current_streak == 1)
+                             ) &&
+                             (
+                               (incoming().current_streak > existing().longest_streak &&
+                                incoming().longest_streak == incoming().current_streak) ||
+                               (incoming().current_streak <= existing().longest_streak &&
+                                incoming().longest_streak == existing().longest_streak)
+                             )
+                           ) ||
+                           (
+                             incoming().diff(existing()).affectedKeys().hasOnly([
+                               'unlocked_achievement_ids', 'achievement_unlock_dates', 'updated_at'
+                             ]) &&
+                             incoming().unlocked_achievement_ids.hasAll(existing().unlocked_achievement_ids) &&
+                             (!hasAnyPremiumAchievement(incoming().unlocked_achievement_ids) || isUserLifetimePremium(userId))
+                           )
+                         );
+        allow delete: if false;
+      }
+
+      // 4B. Per-User Daily Engagement Profile (XP, Spendable Points, Exclusive Badges, Bonus Signals)
+      match /engagement_state/{docId} {
+        allow get: if isValidId(userId) && docId == 'profile' && (isOwner(userId) || isAdmin());
+        allow list: if isValidId(userId) && isSignedIn() && (isOwner(userId) || isAdmin());
+        allow create: if isSignedIn() &&
+                         isValidId(userId) &&
+                         docId == 'profile' &&
+                         isOwner(userId) &&
+                         exists(/databases/$(database)/documents/users/$(userId)) &&
+                         isValidEngagementProfile(incoming(), userId) &&
+                         incoming().total_xp <= 200 &&
+                         incoming().spendable_points <= 200 &&
+                         incoming().bonus_signals_available == 0 &&
+                         incoming().bonus_signals_earned_total == 0 &&
+                         incoming().bonus_signals_used_total == 0 &&
+                         incoming().daily_wins_count == 0 &&
+                         incoming().updated_at == request.time;
+        allow update: if isSignedIn() &&
+                         isValidId(userId) &&
+                         docId == 'profile' &&
+                         isOwner(userId) &&
+                         isValidEngagementProfile(incoming(), userId) &&
+                         incoming().user_id == existing().user_id &&
+                         incoming().updated_at == request.time &&
+                         incoming().total_xp >= existing().total_xp &&
+                         incoming().total_xp - existing().total_xp <= 500 &&
+                         incoming().spendable_points >= existing().spendable_points &&
+                         incoming().spendable_points - existing().spendable_points <= 250 &&
+                         incoming().unlocked_exclusive_badges.hasAll(existing().unlocked_exclusive_badges) &&
+                         incoming().claimed_streak_milestones.hasAll(existing().claimed_streak_milestones) &&
+                         incoming().mystery_claims_count >= existing().mystery_claims_count &&
+                         incoming().mystery_claims_count - existing().mystery_claims_count <= 1 &&
+                         incoming().daily_wins_count >= existing().daily_wins_count &&
+                         incoming().daily_wins_count - existing().daily_wins_count <= 1 &&
+                         (
+                           // Spend 1 bonus signal
+                           (incoming().bonus_signals_available == existing().bonus_signals_available - 1 &&
+                            incoming().bonus_signals_used_total == existing().bonus_signals_used_total + 1 &&
+                            incoming().bonus_signals_earned_total == existing().bonus_signals_earned_total) ||
+                           // Claim daily winner bonus signals (only if no change or matching capped increment <= 10)
+                           (incoming().bonus_signals_available >= existing().bonus_signals_available &&
+                            incoming().bonus_signals_available - existing().bonus_signals_available <= 10 &&
+                            incoming().bonus_signals_earned_total - existing().bonus_signals_earned_total == incoming().bonus_signals_available - existing().bonus_signals_available &&
+                            incoming().bonus_signals_used_total == existing().bonus_signals_used_total)
+                         );
+        allow delete: if false;
+      }
+
+      // 4C. Per-User Mystery Box Daily Claim Lock (1 per Asia/Dhaka date)
+      match /mystery_claims/{claimDate} {
+        allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
+        allow list: if isValidId(userId) && (isOwner(userId) || isAdmin());
+        allow create: if isSignedIn() &&
+                         isValidId(userId) &&
+                         isOwner(userId) &&
+                         exists(/databases/$(database)/documents/users/$(userId)) &&
+                         isValidMysteryClaim(incoming(), userId, claimDate) &&
+                         incoming().claimed_at == request.time;
+        allow update, delete: if false;
+      }
+
+      // 5. Per-User Support Tickets Subcollection
+      match /support_tickets/{ticketId} {
+        allow get: if isValidId(userId) && isValidId(ticketId) && (isOwner(userId) || isAdmin());
+        allow list: if isValidId(userId) && (isOwner(userId) || isAdmin());
+        allow create: if isSignedIn() &&
+                         isValidId(userId) &&
+                         isValidId(ticketId) &&
+                         isOwner(userId) &&
+                         exists(/databases/$(database)/documents/users/$(userId)) &&
+                         isValidSupportTicket(incoming(), userId, ticketId) &&
+                         incoming().status == 'OPEN' &&
+                         incoming().created_at == request.time;
+        allow update: if isAdmin() &&
+                         isValidId(userId) &&
+                         isValidId(ticketId) &&
+                         isValidSupportTicket(incoming(), userId, ticketId) &&
+                         incoming().id == existing().id &&
+                         incoming().user_id == existing().user_id &&
+                         incoming().created_at == existing().created_at &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['status']);
+        allow delete: if false;
+      }
+
+      // 6. Per-User Security Login Activity Subcollection
+      match /security_events/{eventId} {
+        allow get: if isValidId(userId) && isValidId(eventId) && isOwner(userId);
+        allow list: if isValidId(userId) && isOwner(userId);
+        allow create: if isSignedIn() &&
+                         isValidId(userId) &&
+                         isValidId(eventId) &&
+                         isOwner(userId) &&
+                         exists(/databases/$(database)/documents/users/$(userId)) &&
+                         isValidSecurityEvent(incoming(), userId, eventId) &&
+                         incoming().created_at == request.time;
+        allow update, delete: if false;
+      }
+    }
+
+    // Public Non-PII Leaderboard Profiles
+    match /leaderboard_profiles/{userId} {
+      allow get: if isValidId(userId) && isSignedIn();
+      allow list: if isSignedIn();
+      allow create: if isSignedIn() &&
+                       isValidId(userId) &&
+                       isOwner(userId) &&
+                       exists(/databases/$(database)/documents/users/$(userId)) &&
+                       isValidLeaderboardProfile(incoming(), userId) &&
+                       incoming().total_xp <= 500 &&
+                       incoming().daily_xp <= 500 &&
+                       incoming().weekly_xp <= 500 &&
+                       incoming().monthly_xp <= 500 &&
+                       incoming().daily_wins_count == 0 &&
+                       incoming().updated_at == request.time;
+      allow update: if isSignedIn() &&
+                       isValidId(userId) &&
+                       isOwner(userId) &&
+                       isValidLeaderboardProfile(incoming(), userId) &&
+                       incoming().user_id == existing().user_id &&
+                       incoming().updated_at == request.time &&
+                       incoming().total_xp >= existing().total_xp &&
+                       incoming().total_xp - existing().total_xp <= 500 &&
+                       incoming().daily_wins_count >= existing().daily_wins_count &&
+                       incoming().daily_wins_count - existing().daily_wins_count <= 1 &&
+                       (
+                         (incoming().daily_day > existing().daily_day && incoming().daily_xp <= 500) ||
+                         (incoming().daily_day == existing().daily_day &&
+                          incoming().daily_xp >= existing().daily_xp &&
+                          incoming().daily_xp - existing().daily_xp <= 500)
+                       ) &&
+                       (
+                         (incoming().weekly_key != existing().weekly_key && incoming().weekly_xp <= 500) ||
+                         (incoming().weekly_key == existing().weekly_key &&
+                          incoming().weekly_xp >= existing().weekly_xp &&
+                          incoming().weekly_xp - existing().weekly_xp <= 500)
+                       ) &&
+                       (
+                         (incoming().monthly_key != existing().monthly_key && incoming().monthly_xp <= 500) ||
+                         (incoming().monthly_key == existing().monthly_key &&
+                          incoming().monthly_xp >= existing().monthly_xp &&
+                          incoming().monthly_xp - existing().monthly_xp <= 500)
+                       );
+      allow delete: if false;
+    }
+
+    // Permanent Archive of Finalized 24h UTC+6 Daily Leaderboard Winners
+    match /daily_winners/{cycleDate} {
+      allow get: if isSignedIn();
+      allow list: if isSignedIn();
+      allow create: if isSignedIn() &&
+                       isValidDailyWinner(incoming(), cycleDate) &&
+                       incoming().finalized_at == request.time;
+      allow update: if isSignedIn() &&
+                       isOwner(existing().winner_user_id) &&
+                       isValidDailyWinner(incoming(), cycleDate) &&
+                       existing().reward_claimed == false &&
+                       incoming().reward_claimed == true &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['reward_claimed']);
+      allow delete: if false;
+    }
+
+    // Public Non-PII Community Feed with Owner Privacy Toggle
+    match /community_feed/{eventId} {
+      allow get: if isValidId(eventId) && isSignedIn() && (existing().is_hidden == false || existing().user_id == request.auth.uid);
+      allow list: if isSignedIn() && (existing().is_hidden == false || existing().user_id == request.auth.uid);
+      allow create: if isSignedIn() &&
+                       isValidId(eventId) &&
+                       isValidCommunityEvent(incoming(), eventId) &&
+                       incoming().user_id == request.auth.uid &&
+                       incoming().created_at == request.time;
+      allow update: if isSignedIn() &&
+                       isValidId(eventId) &&
+                       isOwner(existing().user_id) &&
+                       isValidCommunityEvent(incoming(), eventId) &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['is_hidden']);
+      allow delete: if isSignedIn() && isOwner(existing().user_id);
+    }
+
+    // 5. Payment Requests Collection
+    match /payment_requests/{requestId} {
+      allow get: if isValidId(requestId) && isSignedIn() && (isAdmin() || existing().user_id == request.auth.uid);
+      allow list: if isSignedIn() && (isAdmin() || existing().user_id == request.auth.uid);
+      allow create: if isSignedIn() &&
+                       isValidId(requestId) &&
+                       isValidPaymentRequest(incoming()) &&
+                       incoming().id == requestId &&
+                       incoming().user_id == request.auth.uid &&
+                       incoming().status == 'PENDING' &&
+                       !('reviewed_at' in incoming()) &&
+                       !('reviewed_by' in incoming()) &&
+                       incoming().created_at == request.time &&
+                       exists(/databases/$(database)/documents/users/$(request.auth.uid)) &&
+                       get(/databases/$(database)/documents/users/$(request.auth.uid)).data.lifetime_premium == false &&
+                       !exists(/databases/$(database)/documents/subscriptions/$(request.auth.uid));
+      allow update: if isAdmin() &&
+                       isValidId(requestId) &&
+                       isValidPaymentRequest(incoming()) &&
+                       existing().status == 'PENDING' &&
+                       incoming().status in ['APPROVED', 'REJECTED'] &&
+                       incoming().id == existing().id &&
+                       incoming().user_id == existing().user_id &&
+                       incoming().created_at == existing().created_at &&
+                       incoming().reviewed_at == request.time &&
+                       incoming().reviewed_by == request.auth.token.email &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['status', 'reviewed_at', 'reviewed_by']);
+      allow delete: if false;
+    }
+
+    // 6. Permanent Lifetime Subscriptions
+    match /subscriptions/{userId} {
+      allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if isAdmin();
+      allow create: if isAdmin() &&
+                       isValidId(userId) &&
+                       isValidSubscription(incoming(), userId) &&
+                       incoming().approved_at == request.time &&
+                       incoming().approved_by == request.auth.token.email &&
+                       exists(/databases/$(database)/documents/users/$(userId)) &&
+                       getAfter(/databases/$(database)/documents/payment_requests/$(incoming().payment_request_id)).data.status == 'APPROVED' &&
+                       getAfter(/databases/$(database)/documents/users/$(userId)).data.lifetime_premium == true;
+      allow update: if false;
+      allow delete: if false;
+    }
+
+    // 7. Admin Config (Payment Numbers, Pricing & Engagement Winner Settings)
+    match /admin_config/{configId} {
+      allow get: if isValidId(configId) && isSignedIn();
+      allow list: if false;
+      allow create, update: if isAdmin() &&
+                               isValidId(configId) &&
+                               incoming().updated_at == request.time &&
+                               (
+                                 (configId != 'engagement_settings' && isValidAdminConfig(incoming())) ||
+                                 (configId == 'engagement_settings' && isValidEngagementSettings(incoming()))
+                               );
+      allow delete: if false;
+    }
+
+    // 8. Admin Audit Logs
+    match /admin_audit_logs/{logId} {
+      allow get, list: if isAdmin();
+      allow create: if isAdmin() &&
+                       isValidId(logId) &&
+                       isValidAuditLog(incoming(), logId) &&
+                       incoming().created_at == request.time;
+      allow update, delete: if false;
+    }
+
+    // 9. Admins Role Registry
+    match /admins/{adminId} {
+      allow get: if isSignedIn() && (isOwner(adminId) || isAdmin());
+      allow list: if isAdmin();
+      allow create, delete: if isVerifiedUser() && isValidId(adminId) && isAdmin();
+    }
+  }
+}

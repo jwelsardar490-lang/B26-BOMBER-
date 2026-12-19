@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en" class="dark">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <title>B26 BOMBER — Premium Trading Software</title>
+    <meta name="description" content="Professional trading software with live signals, future analysis, and lifetime premium membership." />
+    <meta property="og:title" content="B26 BOMBER — Premium Trading Software" />
+    <meta property="og:description" content="Professional trading software with live signals, future analysis, and lifetime premium membership." />
+    <meta property="og:type" content="website" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="theme-color" content="#000000" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,400;0,9..40,500;0,9..40,600;0,9..40,700&family=JetBrains+Mono:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap"
+      rel="stylesheet"
+    />
+    <script>
+      (function () {
+        try {
+          var uid = localStorage.getItem('b26_bomber_last_uid');
+          var t = uid ? localStorage.getItem('b26_bomber_theme:' + uid) : 'default';
+          if (t !== 'light' && t !== 'dark' && t !== 'default') t = 'default';
+          var root = document.documentElement;
+          root.setAttribute('data-theme', t);
+          if (t === 'light') root.classList.remove('dark');
+          else root.classList.add('dark');
+          var meta = document.querySelector('meta[name="theme-color"]');
+          if (meta) {
+            meta.setAttribute('content', t === 'light' ? '#FFFFFF' : t === 'dark' ? '#000000' : '#160d2e');
+          }
+        } catch (e) {}
+      })();
+    </script>
+  </head>
+  <body class="bg-black text-[#F8F7FC] antialiased selection:bg-[#9333EA] selection:text-white">
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>

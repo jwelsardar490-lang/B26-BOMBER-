@@ -1,0 +1,6 @@
+{
+  "name": "B26 BOMBER",
+  "description": "Premium Professional Trading Software and Signal Platform",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

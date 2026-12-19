@@ -1,0 +1,751 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Authenticated trader profile and permanent membership state",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "email": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 200
+        },
+        "avatar_url": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 50000
+        },
+        "membership_type": {
+          "type": "string",
+          "enum": ["FREE", "PREMIUM"]
+        },
+        "lifetime_premium": {
+          "type": "boolean"
+        },
+        "theme_preference": {
+          "type": "string",
+          "enum": ["default", "light", "dark"]
+        },
+        "created_at": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["id", "name", "email", "membership_type", "lifetime_premium", "created_at"]
+    },
+    "DailyUsage": {
+      "title": "DailyUsage",
+      "description": "Daily signal generation count per user in Asia/Dhaka calendar date",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "user_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "usage_date": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 10,
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+        },
+        "signal_count": {
+          "type": "integer"
+        }
+      },
+      "required": ["id", "user_id", "usage_date", "signal_count"]
+    },
+    "PaymentRequest": {
+      "title": "PaymentRequest",
+      "description": "Manual payment verification request for Lifetime Premium upgrade",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "user_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "user_name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "user_email": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 200
+        },
+        "payment_method": {
+          "type": "string",
+          "enum": ["NAGAD", "BINANCE"]
+        },
+        "amount": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40
+        },
+        "transaction_id": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 100
+        },
+        "screenshot_url": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 200000
+        },
+        "status": {
+          "type": "string",
+          "enum": ["PENDING", "APPROVED", "REJECTED"]
+        },
+        "created_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "reviewed_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "reviewed_by": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 200
+        }
+      },
+      "required": ["id", "user_id", "user_name", "user_email", "payment_method", "amount", "transaction_id", "screenshot_url", "status", "created_at"]
+    },
+    "Subscription": {
+      "title": "Subscription",
+      "description": "Permanent Lifetime Premium entitlement record",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "user_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "plan_type": {
+          "type": "string",
+          "enum": ["LIFETIME_PREMIUM"]
+        },
+        "status": {
+          "type": "string",
+          "enum": ["ACTIVE"]
+        },
+        "is_lifetime": {
+          "type": "boolean"
+        },
+        "payment_request_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "approved_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "approved_by": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 200
+        }
+      },
+      "required": ["id", "user_id", "plan_type", "status", "is_lifetime", "payment_request_id", "approved_at", "approved_by"]
+    },
+    "AdminConfig": {
+      "title": "AdminConfig",
+      "description": "Payment gateway and engagement configuration",
+      "type": "object",
+      "properties": {
+        "nagad_number": {
+          "type": "string",
+          "minLength": 5,
+          "maxLength": 30
+        },
+        "nagad_price_bdt": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 20
+        },
+        "binance_uid": {
+          "type": "string",
+          "minLength": 5,
+          "maxLength": 40
+        },
+        "binance_price_usd": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 20
+        },
+        "updated_at": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["nagad_number", "nagad_price_bdt", "binance_uid", "binance_price_usd", "updated_at"]
+    },
+    "EngagementAdminSettings": {
+      "title": "EngagementAdminSettings",
+      "description": "Admin-managed Daily Leaderboard winner reward & Mystery Box configuration",
+      "type": "object",
+      "properties": {
+        "winner_bonus_signals": { "type": "integer" },
+        "winner_reward_mode": { "type": "string", "enum": ["BONUS_SIGNALS", "SPECIAL_REWARD"] },
+        "winner_special_reward": { "type": "string", "minLength": 0, "maxLength": 120 },
+        "winner_xp_bonus": { "type": "integer" },
+        "mystery_box_enabled": { "type": "boolean" },
+        "updated_at": { "type": "string", "format": "date-time" },
+        "updated_by": { "type": "string", "minLength": 3, "maxLength": 200 }
+      },
+      "required": ["winner_bonus_signals", "winner_reward_mode", "winner_xp_bonus", "mystery_box_enabled", "updated_at"]
+    },
+    "AdminAuditLog": {
+      "title": "AdminAuditLog",
+      "description": "Audit log of admin payment approvals, rejections, and settings updates",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "action": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "target_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "admin_email": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 200
+        },
+        "created_at": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["id", "action", "target_id", "admin_email", "created_at"]
+    },
+    "SignalHistoryItem": {
+      "title": "SignalHistoryItem",
+      "description": "Persisted live or future trading signal generated for an authenticated user",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "user_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "pair": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64
+        },
+        "pair_display": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64
+        },
+        "market": {
+          "type": "string",
+          "enum": ["OTC", "REAL", "LIVE"]
+        },
+        "direction": {
+          "type": "string",
+          "enum": ["CALL", "PUT"]
+        },
+        "timeframe": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 16
+        },
+        "source": {
+          "type": "string",
+          "enum": ["LIVE", "FUTURE"]
+        },
+        "result": {
+          "type": "string",
+          "enum": ["WIN", "LOSS", "MTG", "PENDING"]
+        },
+        "confidence": {
+          "type": "number"
+        },
+        "payout": {
+          "type": "number"
+        },
+        "entry_time": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64
+        },
+        "entry_display": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 16
+        },
+        "expiry_time": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 64
+        },
+        "usage_date": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 10,
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+        },
+        "external_signal_id": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 128
+        },
+        "created_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "resolved_at": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "user_id",
+        "pair",
+        "pair_display",
+        "market",
+        "direction",
+        "timeframe",
+        "source",
+        "result",
+        "entry_time",
+        "entry_display",
+        "usage_date",
+        "created_at"
+      ]
+    },
+    "AccountCollection": {
+      "title": "AccountCollection",
+      "description": "Per-user Digital Collection toggle preference, verified achievements, and server-validated Asia/Dhaka Login Streak state",
+      "type": "object",
+      "properties": {
+        "user_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "collection_enabled": {
+          "type": "boolean"
+        },
+        "current_streak": {
+          "type": "integer"
+        },
+        "longest_streak": {
+          "type": "integer"
+        },
+        "total_login_days": {
+          "type": "integer"
+        },
+        "streak_points": {
+          "type": "integer"
+        },
+        "last_login_date": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 10,
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+        },
+        "last_login_day": {
+          "type": "integer"
+        },
+        "last_login_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "unlocked_achievement_ids": {
+          "type": "array"
+        },
+        "achievement_unlock_dates": {
+          "type": "object"
+        },
+        "updated_at": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "user_id",
+        "collection_enabled",
+        "current_streak",
+        "longest_streak",
+        "total_login_days",
+        "streak_points",
+        "last_login_date",
+        "last_login_day",
+        "last_login_at",
+        "unlocked_achievement_ids",
+        "achievement_unlock_dates",
+        "updated_at"
+      ]
+    },
+    "EngagementProfile": {
+      "title": "EngagementProfile",
+      "description": "Per-user Daily Engagement progression: XP, spendable points, exclusive badges, bonus signals, and feed privacy",
+      "type": "object",
+      "properties": {
+        "user_id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "total_xp": { "type": "integer" },
+        "spendable_points": { "type": "integer" },
+        "level": { "type": "integer" },
+        "bonus_signals_available": { "type": "integer" },
+        "bonus_signals_earned_total": { "type": "integer" },
+        "bonus_signals_used_total": { "type": "integer" },
+        "last_mystery_date": { "type": "string", "minLength": 0, "maxLength": 10 },
+        "last_mystery_day": { "type": "integer" },
+        "mystery_claims_count": { "type": "integer" },
+        "claimed_streak_milestones": { "type": "array" },
+        "unlocked_exclusive_badges": { "type": "array" },
+        "exclusive_badge_dates": { "type": "object" },
+        "privacy_hide_activity": { "type": "boolean" },
+        "daily_wins_count": { "type": "integer" },
+        "updated_at": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "user_id",
+        "total_xp",
+        "spendable_points",
+        "level",
+        "bonus_signals_available",
+        "bonus_signals_earned_total",
+        "bonus_signals_used_total",
+        "last_mystery_day",
+        "mystery_claims_count",
+        "claimed_streak_milestones",
+        "unlocked_exclusive_badges",
+        "exclusive_badge_dates",
+        "privacy_hide_activity",
+        "daily_wins_count",
+        "updated_at"
+      ]
+    },
+    "MysteryClaim": {
+      "title": "MysteryClaim",
+      "description": "Once-per-Asia/Dhaka-day verified Mystery Box claim receipt",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 10, "maxLength": 10, "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$" },
+        "user_id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "claim_date": { "type": "string", "minLength": 10, "maxLength": 10, "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$" },
+        "claim_day": { "type": "integer" },
+        "reward_type": { "type": "string", "enum": ["XP", "POINTS", "BADGE", "JACKPOT"] },
+        "reward_label": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "rarity": { "type": "string", "enum": ["silver", "gold", "platinum", "diamond", "epic", "legendary"] },
+        "xp_awarded": { "type": "integer" },
+        "points_awarded": { "type": "integer" },
+        "badge_id": { "type": "string", "minLength": 0, "maxLength": 64 },
+        "claim_token": { "type": "string", "minLength": 8, "maxLength": 256 },
+        "claimed_at": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "user_id", "claim_date", "claim_day", "reward_type", "reward_label", "rarity", "xp_awarded", "points_awarded", "claim_token", "claimed_at"]
+    },
+    "LeaderboardProfile": {
+      "title": "LeaderboardProfile",
+      "description": "Public non-PII trader ranking snapshot across Daily, Weekly, Monthly, and All-Time cycles",
+      "type": "object",
+      "properties": {
+        "user_id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "display_name": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "avatar_url": { "type": "string", "minLength": 0, "maxLength": 50000 },
+        "is_premium": { "type": "boolean" },
+        "total_xp": { "type": "integer" },
+        "spendable_points": { "type": "integer" },
+        "level": { "type": "integer" },
+        "current_streak": { "type": "integer" },
+        "longest_streak": { "type": "integer" },
+        "badge_count": { "type": "integer" },
+        "unlocked_badge_ids": { "type": "array" },
+        "daily_xp": { "type": "integer" },
+        "daily_date": { "type": "string", "minLength": 10, "maxLength": 10, "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$" },
+        "daily_day": { "type": "integer" },
+        "daily_reached_at_ms": { "type": "integer" },
+        "weekly_xp": { "type": "integer" },
+        "weekly_key": { "type": "string", "minLength": 6, "maxLength": 16 },
+        "monthly_xp": { "type": "integer" },
+        "monthly_key": { "type": "string", "minLength": 7, "maxLength": 7 },
+        "daily_wins_count": { "type": "integer" },
+        "privacy_hide_activity": { "type": "boolean" },
+        "updated_at": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "user_id",
+        "display_name",
+        "is_premium",
+        "total_xp",
+        "spendable_points",
+        "level",
+        "current_streak",
+        "longest_streak",
+        "badge_count",
+        "unlocked_badge_ids",
+        "daily_xp",
+        "daily_date",
+        "daily_day",
+        "daily_reached_at_ms",
+        "weekly_xp",
+        "weekly_key",
+        "monthly_xp",
+        "monthly_key",
+        "daily_wins_count",
+        "privacy_hide_activity",
+        "updated_at"
+      ]
+    },
+    "DailyWinnerRecord": {
+      "title": "DailyWinnerRecord",
+      "description": "Permanent archive of finalized 24h UTC+6 Daily Leaderboard winner and reward",
+      "type": "object",
+      "properties": {
+        "cycle_date": { "type": "string", "minLength": 10, "maxLength": 10, "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$" },
+        "cycle_day": { "type": "integer" },
+        "winner_user_id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "winner_name": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "winner_avatar": { "type": "string", "minLength": 0, "maxLength": 50000 },
+        "winning_xp": { "type": "integer" },
+        "reward_mode": { "type": "string", "enum": ["BONUS_SIGNALS", "SPECIAL_REWARD"] },
+        "reward_signals": { "type": "integer" },
+        "reward_xp": { "type": "integer" },
+        "reward_label": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "tie_breaker_note": { "type": "string", "minLength": 1, "maxLength": 180 },
+        "reward_claimed": { "type": "boolean" },
+        "finalized_at": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "cycle_date",
+        "cycle_day",
+        "winner_user_id",
+        "winner_name",
+        "winning_xp",
+        "reward_mode",
+        "reward_signals",
+        "reward_xp",
+        "reward_label",
+        "tie_breaker_note",
+        "reward_claimed",
+        "finalized_at"
+      ]
+    },
+    "CommunityFeedEvent": {
+      "title": "CommunityFeedEvent",
+      "description": "Public non-PII community milestone & reward feed item with per-user visibility control",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "user_id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "display_name": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "avatar_url": { "type": "string", "minLength": 0, "maxLength": 50000 },
+        "event_type": { "type": "string", "enum": ["BADGE_UNLOCK", "LEVEL_UP", "STREAK_MILESTONE", "LEADERBOARD_WIN", "MYSTERY_REWARD"] },
+        "title": { "type": "string", "minLength": 2, "maxLength": 140 },
+        "badge_id": { "type": "string", "minLength": 0, "maxLength": 64 },
+        "rarity": { "type": "string", "enum": ["silver", "gold", "platinum", "diamond", "epic", "legendary"] },
+        "xp_delta": { "type": "integer" },
+        "is_hidden": { "type": "boolean" },
+        "created_at": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "user_id", "display_name", "event_type", "title", "xp_delta", "is_hidden", "created_at"]
+    },
+    "SupportTicket": {
+      "title": "SupportTicket",
+      "description": "User-submitted support or problem report stored per user",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "user_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "category": {
+          "type": "string",
+          "enum": ["Technical Issue", "Signal Discrepancy", "Account & Billing", "Other"]
+        },
+        "description": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 2000
+        },
+        "screenshot_url": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 200000
+        },
+        "status": {
+          "type": "string",
+          "enum": ["OPEN", "RESOLVED"]
+        },
+        "created_at": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["id", "user_id", "category", "description", "status", "created_at"]
+    },
+    "SecurityEvent": {
+      "title": "SecurityEvent",
+      "description": "Authenticated login activity event logged per user session",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "user_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "event_type": {
+          "type": "string",
+          "enum": ["LOGIN"]
+        },
+        "device_label": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 120
+        },
+        "platform": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 60
+        },
+        "auth_provider": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 60
+        },
+        "created_at": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["id", "user_id", "event_type", "device_label", "platform", "auth_provider", "created_at"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "User profiles keyed by Firebase Auth UID"
+    },
+    "/users/{userId}/daily_usage/{usageDate}": {
+      "schema": { "$ref": "#/entities/DailyUsage" },
+      "description": "Per-user daily signal generation count keyed by Asia/Dhaka date"
+    },
+    "/users/{userId}/signal_history/{recordId}": {
+      "schema": { "$ref": "#/entities/SignalHistoryItem" },
+      "description": "Per-user persisted live and future trading signal history"
+    },
+    "/users/{userId}/collection_state/{docId}": {
+      "schema": { "$ref": "#/entities/AccountCollection" },
+      "description": "Per-user Digital Collection visibility preference, achievement badges, and daily login streak progress"
+    },
+    "/users/{userId}/engagement_state/{docId}": {
+      "schema": { "$ref": "#/entities/EngagementProfile" },
+      "description": "Per-user XP, spendable points, bonus signal allowance, and exclusive badge unlocks"
+    },
+    "/users/{userId}/mystery_claims/{claimDate}": {
+      "schema": { "$ref": "#/entities/MysteryClaim" },
+      "description": "Immutable once-per-Asia/Dhaka-day mystery chest reward receipt"
+    },
+    "/users/{userId}/support_tickets/{ticketId}": {
+      "schema": { "$ref": "#/entities/SupportTicket" },
+      "description": "Per-user support tickets and problem reports"
+    },
+    "/users/{userId}/security_events/{eventId}": {
+      "schema": { "$ref": "#/entities/SecurityEvent" },
+      "description": "Per-user authenticated login activity log"
+    },
+    "/leaderboard_profiles/{userId}": {
+      "schema": { "$ref": "#/entities/LeaderboardProfile" },
+      "description": "Public non-PII user leaderboard snapshots"
+    },
+    "/daily_winners/{cycleDate}": {
+      "schema": { "$ref": "#/entities/DailyWinnerRecord" },
+      "description": "Permanent archive of settled 24h UTC+6 Daily Leaderboard winners"
+    },
+    "/community_feed/{eventId}": {
+      "schema": { "$ref": "#/entities/CommunityFeedEvent" },
+      "description": "Public non-PII community milestone & reward events"
+    },
+    "/payment_requests/{requestId}": {
+      "schema": { "$ref": "#/entities/PaymentRequest" },
+      "description": "Manual payment verification requests for Lifetime Premium"
+    },
+    "/subscriptions/{userId}": {
+      "schema": { "$ref": "#/entities/Subscription" },
+      "description": "Immutable Lifetime Premium entitlement records"
+    },
+    "/admin_config/{configId}": {
+      "schema": { "$ref": "#/entities/AdminConfig" },
+      "description": "Publicly readable (signed-in) payment and engagement settings managed by admin"
+    },
+    "/admin_audit_logs/{logId}": {
+      "schema": { "$ref": "#/entities/AdminAuditLog" },
+      "description": "Admin approval and rejection audit logs"
+    }
+  }
+}

@@ -1,0 +1,354 @@
+export type OtcCategory = 'forex' | 'crypto' | 'commodities' | 'stocks' | 'indices';
+
+export interface OtcMarketInstrument {
+  symbol: string;
+  name: string;
+  category: OtcCategory;
+  isOtc: true;
+  decimals: number;
+  base: string;
+  quote: string;
+  ticker?: string;
+  region?: string;
+  basePrice: number;
+}
+
+export interface OtcCandle {
+  time: number;
+  open: number;
+  high: number;
+  low: number;
+  close: number;
+}
+
+export interface DrawOtcChartOptions {
+  height?: number;
+  visibleCount?: number;
+  isDark?: boolean;
+  decimals?: number;
+  entryPrice?: number;
+  direction?: 'CALL' | 'PUT';
+}
+
+export const OTC_MARKETS: Record<OtcCategory, OtcMarketInstrument[]> = {
+  forex: [
+    { symbol: 'EUR/USD OTC', name: 'Euro / US Dollar OTC', category: 'forex', isOtc: true, base: 'EUR', quote: 'USD', decimals: 5, basePrice: 1.0852 },
+    { symbol: 'GBP/USD OTC', name: 'British Pound / US Dollar OTC', category: 'forex', isOtc: true, base: 'GBP', quote: 'USD', decimals: 5, basePrice: 1.2674 },
+    { symbol: 'USD/JPY OTC', name: 'US Dollar / Japanese Yen OTC', category: 'forex', isOtc: true, base: 'USD', quote: 'JPY', decimals: 3, basePrice: 151.42 },
+    { symbol: 'AUD/USD OTC', name: 'Australian Dollar / US Dollar OTC', category: 'forex', isOtc: true, base: 'AUD', quote: 'USD', decimals: 5, basePrice: 0.6548 },
+    { symbol: 'USD/CAD OTC', name: 'US Dollar / Canadian Dollar OTC', category: 'forex', isOtc: true, base: 'USD', quote: 'CAD', decimals: 5, basePrice: 1.3895 },
+    { symbol: 'USD/CHF OTC', name: 'US Dollar / Swiss Franc OTC', category: 'forex', isOtc: true, base: 'USD', quote: 'CHF', decimals: 5, basePrice: 0.8812 },
+    { symbol: 'NZD/USD OTC', name: 'New Zealand Dollar / US Dollar OTC', category: 'forex', isOtc: true, base: 'NZD', quote: 'USD', decimals: 5, basePrice: 0.5942 },
+    { symbol: 'EUR/GBP OTC', name: 'Euro / British Pound OTC', category: 'forex', isOtc: true, base: 'EUR', quote: 'GBP', decimals: 5, basePrice: 0.8562 },
+    { symbol: 'EUR/JPY OTC', name: 'Euro / Japanese Yen OTC', category: 'forex', isOtc: true, base: 'EUR', quote: 'JPY', decimals: 3, basePrice: 164.31 },
+    { symbol: 'GBP/JPY OTC', name: 'British Pound / Japanese Yen OTC', category: 'forex', isOtc: true, base: 'GBP', quote: 'JPY', decimals: 3, basePrice: 191.88 },
+    { symbol: 'USD/BDT OTC', name: 'US Dollar / Bangladeshi Taka OTC', category: 'forex', isOtc: true, base: 'USD', quote: 'BDT', decimals: 2, basePrice: 119.55 },
+    { symbol: 'USD/INR OTC', name: 'US Dollar / Indian Rupee OTC', category: 'forex', isOtc: true, base: 'USD', quote: 'INR', decimals: 2, basePrice: 84.42 },
+    { symbol: 'USD/PKR OTC', name: 'US Dollar / Pakistani Rupee OTC', category: 'forex', isOtc: true, base: 'USD', quote: 'PKR', decimals: 2, basePrice: 277.85 },
+    { symbol: 'USD/BRL OTC', name: 'US Dollar / Brazilian Real OTC', category: 'forex', isOtc: true, base: 'USD', quote: 'BRL', decimals: 4, basePrice: 5.7925 },
+  ],
+  crypto: [
+    { symbol: 'BTC/USD OTC', name: 'Bitcoin OTC', category: 'crypto', isOtc: true, base: 'BTC', quote: 'USD', ticker: 'BTC', decimals: 2, basePrice: 96420.5 },
+    { symbol: 'ETH/USD OTC', name: 'Ethereum OTC', category: 'crypto', isOtc: true, base: 'ETH', quote: 'USD', ticker: 'ETH', decimals: 2, basePrice: 3425.8 },
+    { symbol: 'SOL/USD OTC', name: 'Solana OTC', category: 'crypto', isOtc: true, base: 'SOL', quote: 'USD', ticker: 'SOL', decimals: 2, basePrice: 214.65 },
+    { symbol: 'XRP/USD OTC', name: 'Ripple OTC', category: 'crypto', isOtc: true, base: 'XRP', quote: 'USD', ticker: 'XRP', decimals: 4, basePrice: 2.3845 },
+  ],
+  commodities: [
+    { symbol: 'GOLD OTC', name: 'Gold Spot OTC', category: 'commodities', isOtc: true, base: 'XAU', quote: 'USD', ticker: 'XAU', decimals: 2, basePrice: 2654.4 },
+    { symbol: 'SILVER OTC', name: 'Silver Spot OTC', category: 'commodities', isOtc: true, base: 'XAG', quote: 'USD', ticker: 'XAG', decimals: 3, basePrice: 31.245 },
+    { symbol: 'CRUDE OIL OTC', name: 'Crude Oil WTI OTC', category: 'commodities', isOtc: true, base: 'WTI', quote: 'USD', ticker: 'WTI', decimals: 2, basePrice: 70.42 },
+  ],
+  stocks: [
+    { symbol: 'AAPL OTC', name: 'Apple Inc. OTC', category: 'stocks', isOtc: true, base: 'AAPL', quote: 'USD', ticker: 'AAPL', decimals: 2, basePrice: 229.85 },
+    { symbol: 'TSLA OTC', name: 'Tesla Inc. OTC', category: 'stocks', isOtc: true, base: 'TSLA', quote: 'USD', ticker: 'TSLA', decimals: 2, basePrice: 348.2 },
+    { symbol: 'NVDA OTC', name: 'NVIDIA Corp. OTC', category: 'stocks', isOtc: true, base: 'NVDA', quote: 'USD', ticker: 'NVDA', decimals: 2, basePrice: 138.65 },
+  ],
+  indices: [
+    { symbol: 'US500 OTC', name: 'S&P 500 Index OTC', category: 'indices', isOtc: true, base: 'US500', quote: 'USD', region: 'US', decimals: 1, basePrice: 6042.5 },
+    { symbol: 'NAS100 OTC', name: 'Nasdaq 100 Index OTC', category: 'indices', isOtc: true, base: 'NAS100', quote: 'USD', region: 'US', decimals: 1, basePrice: 21380.4 },
+  ],
+};
+
+export const ALL_OTC_INSTRUMENTS: OtcMarketInstrument[] = [
+  ...OTC_MARKETS.forex,
+  ...OTC_MARKETS.crypto,
+  ...OTC_MARKETS.commodities,
+  ...OTC_MARKETS.stocks,
+  ...OTC_MARKETS.indices,
+];
+
+export const OTC_SCANNER_STAGES = [
+  'Activating OTC Scanner',
+  'Scanning OTC Price Action',
+  'Evaluating Structure & Levels',
+  'Preparing Terminal Result',
+] as const;
+
+export const otcSignalState = {
+  marketType: 'OTC' as const,
+  selectedPair: 'EUR/USD OTC',
+  timeframe: '1M',
+  entryMode: 'Next Candle Open',
+  expiry: '1 Minute',
+  isScanning: false,
+  stageIndex: 0,
+  stages: [...OTC_SCANNER_STAGES],
+  result: null as unknown,
+};
+
+export const terminalState = {
+  marketMode: 'OTC' as 'REAL' | 'OTC',
+  category: 'all' as 'all' | OtcCategory,
+  selectedAsset: OTC_MARKETS.forex[0] as OtcMarketInstrument | null,
+  timeframe: '1M',
+};
+
+export function findOtcInstrument(symbol: string): OtcMarketInstrument | undefined {
+  const normalized = symbol.trim().toUpperCase();
+  return ALL_OTC_INSTRUMENTS.find((item) => item.symbol.toUpperCase() === normalized);
+}
+
+export function getFilteredAssets<
+  T extends { symbol: string; name?: string; category?: string; isOtc?: boolean },
+>(
+  assets: T[],
+  marketMode: 'REAL' | 'OTC',
+  category: string = 'all',
+  query: string = ''
+): T[] {
+  const q = query.trim().toLowerCase();
+
+  return assets.filter((asset) => {
+    const isOtcAsset = Boolean(asset.isOtc) || /\bOTC\b/i.test(asset.symbol);
+    const matchesMode = marketMode === 'OTC' ? isOtcAsset : !isOtcAsset;
+    const matchesCategory = category === 'all' || asset.category === category;
+    const matchesQuery =
+      !q ||
+      asset.symbol.toLowerCase().includes(q) ||
+      (asset.name && asset.name.toLowerCase().includes(q));
+
+    return matchesMode && matchesCategory && matchesQuery;
+  });
+}
+
+export function setMarketMode(
+  mode: 'REAL' | 'OTC',
+  catalog: OtcMarketInstrument[] = ALL_OTC_INSTRUMENTS
+): OtcMarketInstrument[] {
+  if (mode !== 'REAL' && mode !== 'OTC') return [];
+  terminalState.marketMode = mode;
+
+  const filtered = getFilteredAssets(catalog, mode, terminalState.category);
+  if (filtered.length > 0) {
+    terminalState.selectedAsset = filtered[0];
+  }
+  return filtered;
+}
+
+export function createOtcCandleSeries(
+  basePrice: number,
+  decimals = 5,
+  count = 40
+): OtcCandle[] {
+  const candles: OtcCandle[] = [];
+  let current = Number(basePrice) || 1.085;
+  const stepScale = Math.pow(10, -decimals);
+
+  for (let i = 0; i < count; i++) {
+    const open = current;
+    const delta = (Math.random() - 0.495) * stepScale * 18;
+    const close = Math.max(stepScale * 10, open + delta);
+    const wickPad = (Math.random() * 10 + 2) * stepScale;
+    const high = Math.max(open, close) + wickPad;
+    const low = Math.max(stepScale * 5, Math.min(open, close) - wickPad);
+
+    candles.push({
+      time: Date.now() - (count - i) * 60000,
+      open: Number(open.toFixed(decimals)),
+      high: Number(high.toFixed(decimals)),
+      low: Number(low.toFixed(decimals)),
+      close: Number(close.toFixed(decimals)),
+    });
+    current = close;
+  }
+  return candles;
+}
+
+export function drawOtcChart(
+  canvas: HTMLCanvasElement | null,
+  candles: OtcCandle[],
+  options: DrawOtcChartOptions = {}
+): void {
+  if (!canvas || !Array.isArray(candles) || !candles.length) return;
+  const ctx = canvas.getContext('2d');
+  if (!ctx) return;
+
+  const dpr = Math.min(window.devicePixelRatio || 1, 2);
+  const rect = canvas.getBoundingClientRect();
+  const width = Math.max(240, rect.width || 360);
+  const height = options.height || 220;
+
+  const targetW = Math.round(width * dpr);
+  const targetH = Math.round(height * dpr);
+  if (canvas.width !== targetW || canvas.height !== targetH) {
+    canvas.width = targetW;
+    canvas.height = targetH;
+  }
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ctx.clearRect(0, 0, width, height);
+
+  const visibleCount = Math.max(12, Math.min(candles.length, options.visibleCount || 28));
+  const slice = candles.slice(-visibleCount);
+
+  let minPrice = Infinity;
+  let maxPrice = -Infinity;
+  for (const c of slice) {
+    if (c.low < minPrice) minPrice = c.low;
+    if (c.high > maxPrice) maxPrice = c.high;
+  }
+  if (typeof options.entryPrice === 'number' && Number.isFinite(options.entryPrice)) {
+    if (options.entryPrice < minPrice) minPrice = options.entryPrice;
+    if (options.entryPrice > maxPrice) maxPrice = options.entryPrice;
+  }
+  const pad = Math.max((maxPrice - minPrice) * 0.14, 1e-5);
+  minPrice -= pad;
+  maxPrice += pad;
+
+  const rightPad = 62;
+  const plotW = Math.max(120, width - rightPad - 12);
+  const plotH = height - 24;
+  const stepX = plotW / slice.length;
+  const candleW = Math.max(4, Math.min(14, stepX * 0.62));
+
+  const toY = (price: number) => 12 + ((maxPrice - price) / (maxPrice - minPrice)) * plotH;
+
+  // Grid lines
+  ctx.strokeStyle = options.isDark ? 'rgba(148,163,184,0.14)' : 'rgba(24,33,47,0.08)';
+  ctx.lineWidth = 1;
+  for (let i = 0; i <= 4; i++) {
+    const y = 12 + (plotH / 4) * i;
+    ctx.beginPath();
+    ctx.moveTo(8, y);
+    ctx.lineTo(width - rightPad, y);
+    ctx.stroke();
+  }
+
+  // Horizontal Entry Price Reference Line
+  if (typeof options.entryPrice === 'number' && Number.isFinite(options.entryPrice)) {
+    const entryY = toY(options.entryPrice);
+    if (entryY >= 8 && entryY <= height - 8) {
+      ctx.save();
+      ctx.setLineDash([4, 4]);
+      const entryColor = options.direction === 'CALL' ? '#94f024' : options.direction === 'PUT' ? '#fb3c5c' : '#818cf8';
+      ctx.strokeStyle = entryColor;
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.moveTo(8, entryY);
+      ctx.lineTo(width - rightPad, entryY);
+      ctx.stroke();
+
+      ctx.setLineDash([]);
+      ctx.fillStyle = options.direction === 'CALL' ? 'rgba(148,240,36,0.22)' : 'rgba(251,60,92,0.22)';
+      ctx.fillRect(8, Math.max(2, entryY - 8), 44, 15);
+      ctx.strokeStyle = entryColor;
+      ctx.lineWidth = 1;
+      ctx.strokeRect(8, Math.max(2, entryY - 8), 44, 15);
+      ctx.fillStyle = '#ffffff';
+      ctx.font = '700 8.5px monospace';
+      ctx.fillText('ENTRY', 12, Math.max(2, entryY - 8) + 11);
+      ctx.restore();
+    }
+  }
+
+  // Candlesticks
+  slice.forEach((c, idx) => {
+    const x = 8 + idx * stepX + stepX * 0.5;
+    const isBull = c.close >= c.open;
+    const color = isBull ? '#059669' : '#ef4444';
+
+    ctx.strokeStyle = color;
+    ctx.lineWidth = 1.4;
+    ctx.beginPath();
+    ctx.moveTo(x, toY(c.high));
+    ctx.lineTo(x, toY(c.low));
+    ctx.stroke();
+
+    const openY = toY(c.open);
+    const closeY = toY(c.close);
+    const top = Math.min(openY, closeY);
+    const bodyH = Math.max(2, Math.abs(closeY - openY));
+
+    ctx.fillStyle = color;
+    ctx.fillRect(x - candleW / 2, top, candleW, bodyH);
+  });
+
+  // Current price tag on right axis
+  const lastCandle = slice[slice.length - 1];
+  const lastY = toY(lastCandle.close);
+  const decimals = options.decimals ?? 5;
+  ctx.fillStyle = lastCandle.close >= lastCandle.open ? '#059669' : '#ef4444';
+  ctx.fillRect(width - rightPad, lastY - 10, rightPad - 4, 20);
+  ctx.fillStyle = '#ffffff';
+  ctx.font = '600 10px monospace';
+  ctx.fillText(lastCandle.close.toFixed(decimals), width - rightPad + 5, lastY + 3);
+}
+
+export function startOtcSignalScanner(
+  onStageChange?: (stageIndex: number, stageLabel: string) => void,
+  onComplete?: (payload: {
+    marketType: 'OTC';
+    pair: string;
+    timeframe: string;
+    entry: string;
+    expiry: string;
+  }) => void
+): () => void {
+  if (otcSignalState.isScanning) return () => undefined;
+  otcSignalState.isScanning = true;
+  otcSignalState.stageIndex = 0;
+
+  const timer = window.setInterval(() => {
+    otcSignalState.stageIndex += 1;
+    if (typeof onStageChange === 'function') {
+      onStageChange(
+        otcSignalState.stageIndex,
+        otcSignalState.stages[otcSignalState.stageIndex] ?? ''
+      );
+    }
+    if (otcSignalState.stageIndex >= otcSignalState.stages.length - 1) {
+      window.clearInterval(timer);
+      otcSignalState.isScanning = false;
+      if (typeof onComplete === 'function') {
+        onComplete({
+          marketType: otcSignalState.marketType,
+          pair: otcSignalState.selectedPair,
+          timeframe: otcSignalState.timeframe,
+          entry: otcSignalState.entryMode,
+          expiry: otcSignalState.expiry,
+        });
+      }
+    }
+  }, 550);
+
+  return () => {
+    window.clearInterval(timer);
+    otcSignalState.isScanning = false;
+  };
+}
+
+export function buildOtcSignalPayload(
+  asset: Pick<OtcMarketInstrument, 'symbol' | 'category'>,
+  timeframe: string,
+  entryMode?: string,
+  expiry?: string
+) {
+  return {
+    market: 'OTC' as const,
+    symbol: asset.symbol,
+    category: asset.category,
+    timeframe,
+    entry: entryMode || 'Next Candle Open',
+    expiry: expiry || '1 Minute',
+    timestamp: new Date().toISOString(),
+  };
+}
